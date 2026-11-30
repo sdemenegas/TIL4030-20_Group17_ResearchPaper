@@ -373,20 +373,20 @@ plt.ylabel("Station Class (stationsklasse)")
 save_and_show("09_stationtypes_totalduration.png")
 
 # --- Barchart 10: Heatmap of total duration (min) across Station Class x Cause Group ---
-pivot_dur = (
+pivot_count = (
     by_station_df.pivot_table(
         index="stationsklasse",
         columns="cause_group",
         values="duration_minutes",
-        aggfunc="sum",
+        aggfunc="count",
         fill_value=0,
     )
     .reindex([c for c in class_order if c in by_station_df["stationsklasse"].unique()])
 )
 
 plt.figure(figsize=(10, 5.5))
-sns.heatmap(pivot_dur, annot=True, fmt=".0f", cmap="YlOrRd")
-plt.title("Total Disruption Duration (min): Station Class × Cause Group — Dec 2025")
+sns.heatmap(pivot_count, annot=True, fmt=".0f", cmap="YlOrRd")
+plt.title("Disruption Station-Event Count: Station Type × Cause Group — Dec 2025")
 plt.xlabel("Cause Group")
-plt.ylabel("Station Class (stationsklasse)")
+plt.ylabel("Station Type (stationsklasse)")
 save_and_show("10_stationtypes_distypes_heatmap.png")
