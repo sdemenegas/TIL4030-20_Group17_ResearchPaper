@@ -98,6 +98,16 @@ print(by_station.head(10).round(1))
 print("\n--- Top 10 (station, statistical_cause_en) by total duration ---")
 print(by_station_cause.head(10).round(1))
 
+output_dir = Path("output")
+output_dir.mkdir(parents=True, exist_ok=True)
+
+def save_and_show(filename: str, dpi: int = 300):
+  out_path = output_dir / filename
+  plt.tight_layout()
+  plt.savefig(out_path, dpi=dpi, bbox_inches="tight")
+  plt.show()
+  print("Saved:", out_path.resolve())
+
 # --- Bar chart 1: Top 10 Stations with the most disruptions - Dec 2025 ---
 top10_stations = by_station.head(10)
 plt.figure(figsize=(10, 6))
@@ -105,8 +115,7 @@ sns.barplot(data=top10_stations, x="count", y="station_name")
 plt.title("Top 10 Most Frequently Affected Stations — Dec 2025")
 plt.xlabel("Count")
 plt.ylabel("Station Name")
-plt.tight_layout()
-plt.show()
+save_and_show("01_top10_stations_count.png")
 
 # --- Bar chart 2: Top 10 most frequent disruption types - Dec 2025 ---
 top10_dis_type = by_dis_type.head(10).reset_index()
@@ -115,8 +124,7 @@ sns.barplot(data=top10_dis_type, x="count", y="statistical_cause_en")
 plt.title("Top 10 Disruption Types (statistical_cause_en) — Dec 2025")
 plt.xlabel("Count")
 plt.ylabel("Disruption Type")
-plt.tight_layout()
-plt.show()
+save_and_show("02_top10_distypes_count.png")
 
 # --- Bar chart 3: Top 10 stations by total duration of disruptions (total_min) ---
 top10_dur_stations = by_station.sort_values("total_min", ascending=False).head(10)
@@ -126,8 +134,7 @@ sns.barplot(data=top10_dur_stations, x="total_min", y="station_name")
 plt.title("Top 10 Stations by Total Disruption Duration (min) — Dec 2025")
 plt.xlabel("Total Duration (minutes)")
 plt.ylabel("Station Name")
-plt.tight_layout()
-plt.show()
+save_and_show("03_top10_stations_totalduration.png")
 
 # --- Bar chart 4: Top 10 disruption types by total duration ---
 top10_dur_types = (
@@ -139,11 +146,10 @@ sns.barplot(data=top10_dur_types, x="total_min", y="statistical_cause_en")
 plt.title("Top 10 Disruption Types by Total Duration (min) — Dec 2025")
 plt.xlabel("Total Duration (minutes)")
 plt.ylabel("Disruption Type")
-plt.tight_layout()
-plt.show()
+save_and_show("04_top10_distypes_totalduration.png")
 
 
-# --- 1. Οutlier check (IQR method) for duration ---
+# Οutlier check (IQR method) for duration ---
 q1 = disruptions["duration_minutes"].quantile(0.25)
 q3 = disruptions["duration_minutes"].quantile(0.75)
 iqr = q3 - q1
@@ -161,7 +167,7 @@ print(
     ].head(10)
 )
 
-# --- 2. Boxplot: Duration distribution and outliers by cause_group
+# --- 5. Boxplot: Duration distribution and outliers by cause_group
 group_order = (
     disruptions.groupby("cause_group")["duration_minutes"]
     .median()
@@ -174,20 +180,18 @@ sns.boxplot(data=disruptions, x="duration_minutes", y="cause_group", order=group
 plt.title("Duration Distribution & Outliers by Cause Group — Dec 2025")
 plt.xlabel("Duration (minutes)")
 plt.ylabel("Cause Group")
-plt.tight_layout()
-plt.show()
+save_and_show("05_boxplot_disgroup_duration.png")
 
-# --- 3. Boxplot (log scale): Duration distribution and outliers by cause_group
+# --- 6. Boxplot (log scale): Duration distribution and outliers by cause_group
 plt.figure(figsize=(10, 6))
 sns.boxplot(data=disruptions, x="duration_minutes", y="cause_group", order=group_order)
 plt.xscale("log")
 plt.title("Duration Distribution (Log Scale) by Cause Group — Dec 2025")
 plt.xlabel("Duration (minutes, log scale)")
 plt.ylabel("Cause Group")
-plt.tight_layout()
-plt.show()
+save_and_show("06_boxplot_disgroup_duration_log.png")
 
-# --- 4. Boxplot for the Top 8 most frequent statistical_cause_en ---
+# --- 7. Boxplot for the Top 8 most frequent statistical_cause_en ---
 top8_causes = (
     disruptions["statistical_cause_en"].value_counts().head(8).index
 )
@@ -203,8 +207,7 @@ sns.boxplot(
 plt.title("Duration Distribution & Outliers (Top 8 Causes) — Dec 2025")
 plt.xlabel("Duration (minutes)")
 plt.ylabel("Statistical Cause")
-plt.tight_layout()
-plt.show()
+save_and_show("07_boxplot_top8_distypes.png")
 
 
 # services
@@ -335,3 +338,55 @@ by_station_df["stationsklasse"] = (
 
 print("\n--- Dec 2025 station-event rows by stationsklasse ---")
 print(by_station_df["stationsklasse"].value_counts(dropna=False))
+
+class_order = ["kathedraal", "mega", "plus", "basis", "halte", "unknown"]
+
+by_class = (
+    by_station_df.groupby("stationsklasse", dropna=False)["duration_minutes"]
+    .agg(
+        station_event_rows="count",
+        unique_stations="nunique",
+        total_min="sum",
+        median_min="median",
+        mean_min="mean",
+    )
+    .reindex([c for c in class_order if c in by_station_df["stationsklasse"].unique()])
+    .reset_index()
+)
+
+print(by_class.round(1))
+
+# --- Barchart 8: Station-event count by stationsklasse (Dec 2025) ---
+plt.figure(figsize=(9, 5))
+sns.barplot(data=by_class, x="station_event_rows", y="stationsklasse", order=by_class["stationsklasse"])
+plt.title("Disruption Station-Event Mentions by Station Class — Dec 2025")
+plt.xlabel("Count of Station-Disruption Mentions")
+plt.ylabel("Station Class (stationsklasse)")
+save_and_show("08_stationtypes_count.png")
+
+# --- Barchart 9: Total disruption duration (minutes) by stationsklasse ---
+plt.figure(figsize=(9, 5))
+sns.barplot(data=by_class, x="total_min", y="stationsklasse", order=by_class["stationsklasse"])
+plt.title("Total Disruption Duration (min) by Station Class — Dec 2025")
+plt.xlabel("Total Duration (minutes)")
+plt.ylabel("Station Class (stationsklasse)")
+save_and_show("09_stationtypes_totalduration.png")
+
+# --- Barchart 10: Heatmap of total duration (min) across Station Class x Cause Group ---
+pivot_dur = (
+    by_station_df.pivot_table(
+        index="stationsklasse",
+        columns="cause_group",
+        values="duration_minutes",
+        aggfunc="sum",
+        fill_value=0,
+    )
+    .reindex([c for c in class_order if c in by_station_df["stationsklasse"].unique()])
+)
+
+plt.figure(figsize=(10, 5.5))
+sns.heatmap(pivot_dur, annot=True, fmt=".0f", cmap="YlOrRd")
+plt.title("Total Disruption Duration (min): Station Class × Cause Group — Dec 2025")
+plt.xlabel("Cause Group")
+plt.ylabel("Station Class (stationsklasse)")
+save_and_show("10_stationtypes_distypes_heatmap.png")
