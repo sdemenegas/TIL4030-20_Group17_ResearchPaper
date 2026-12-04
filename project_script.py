@@ -390,3 +390,68 @@ plt.title("Disruption Station-Event Count: Station Type × Cause Group — Dec 2
 plt.xlabel("Cause Group")
 plt.ylabel("Station Type (stationsklasse)")
 save_and_show("10_stationtypes_distypes_heatmap.png")
+
+# --- 11. Positive train delay distributions (linear scale, 0-30 min) ---
+arr_pos = df["Stop:Arrival delay"].dropna()
+arr_pos = arr_pos[arr_pos > 0]
+
+dep_pos = df["Stop:Departure delay"].dropna()
+dep_pos = dep_pos[dep_pos > 0]
+
+plt.figure(figsize=(10, 5.5))
+sns.kdeplot(arr_pos, label="Arrival delay (> 0 min)", fill=True, alpha=0.35)
+sns.kdeplot(dep_pos, label="Departure delay (> 0 min)", fill=True, alpha=0.35)
+plt.xlim(0, 30)
+plt.title(
+    "Positive Train Delay Distributions (Linear Scale, 0–30 min) — Dec 2025"
+)
+plt.xlabel("Delay (minutes)")
+plt.ylabel("Density")
+plt.legend()
+save_and_show("11_delay_distribution_linear.png")
+
+station_col = (
+    "Stop:RDT station code"
+    if "Stop:RDT station code" in df.columns
+    else "Stop:Station code"
+)
+
+arr_class_df = df[df["Stop:Arrival delay"] > 0].copy()
+arr_class_df["stationsklasse"] = (
+    arr_class_df[station_col].map(station_class_map).fillna("unknown")
+)
+
+by_delay_class = (
+    arr_class_df.groupby("stationsklasse", dropna=False)["Stop:Arrival delay"]
+    .agg(delay_count="count", total_delay_min="sum")
+    .reindex([c for c in class_order if c in arr_class_df["stationsklasse"].unique()])
+    .reset_index()
+)
+
+print(by_delay_class)
+
+# --- 12. Arrival delay count by station class ---
+plt.figure(figsize=(9, 5.5))
+sns.barplot(
+    data=by_delay_class,
+    x="delay_count",
+    y="stationsklasse",
+    order=by_delay_class["stationsklasse"],
+)
+plt.title("Arrival Delay Count by Station Class — Dec 2025")
+plt.xlabel("Number of Delayed Stops")
+plt.ylabel("Station Class (stationsklasse)")
+save_and_show("12_arrival_delay_count_by_stationsklasse.png")
+
+# --- 13. Total arrival delay minutes by station class ---
+plt.figure(figsize=(9, 5.5))
+sns.barplot(
+    data=by_delay_class,
+    x="total_delay_min",
+    y="stationsklasse",
+    order=by_delay_class["stationsklasse"],
+)
+plt.title("Total Arrival Delay Duration by Station Class — Dec 2025")
+plt.xlabel("Total Arrival Delay (minutes)")
+plt.ylabel("Station Class (stationsklasse)")
+save_and_show("13_arrival_delay_total_by_stationsklasse.png")
