@@ -378,7 +378,7 @@ sns.barplot(
 )
 plt.title("Average Disruption Mentions per Station by Station Class — Dec 2025")
 plt.xlabel("Disruption Mentions per Station")
-plt.ylabel("Station Class (stationsklasse)")
+plt.ylabel("Station Class")
 save_and_show("08_stationtypes_count_per_station.png")
 
 plt.figure(figsize=(8, 5))
@@ -392,8 +392,10 @@ plt.title(
     "Average Disruption Duration (min) per Station by Station Class — Dec 2025"
 )
 plt.xlabel("Disruption Duration per Station (minutes)")
-plt.ylabel("Station Class (stationsklasse)")
+plt.ylabel("Station Class")
 save_and_show("09_stationtypes_totalduration_per_station.png")
+
+station_counts = stations_per_class.set_index("stationsklasse")["station_count"]
 
 pivot_count = known_station_df.pivot_table(
     index="stationsklasse",
@@ -403,11 +405,16 @@ pivot_count = known_station_df.pivot_table(
     fill_value=0,
 ).reindex(present_known_classes)
 
+pivot_mean_count = pivot_count.div(pivot_count.index.map(station_counts), axis=0)
+
 plt.figure(figsize=(8, 5))
-sns.heatmap(pivot_count, annot=True, fmt=".0f", cmap="YlOrRd")
-plt.title("Disruption Station-Event Count: Station Class × Cause Group — Dec 2025")
+sns.heatmap(pivot_mean_count, annot=True, fmt=".2f", cmap="YlOrRd")
+plt.title(
+    "Avg. Disruption Station-Events per Station: Station Class × Cause Group —"
+    " Dec 2025"
+)
 plt.xlabel("Cause Group")
-plt.ylabel("Station Class (stationsklasse)")
+plt.ylabel("Station Class")
 save_and_show("10_stationtypes_distypes_heatmap.png")
 
 arr_pos = df["Stop:Arrival delay"].dropna()
@@ -434,7 +441,7 @@ sns.barplot(
 )
 plt.title("Average Delayed Arrivals per Station by Station Class — Dec 2025")
 plt.xlabel("Delayed Arrivals per Station")
-plt.ylabel("Station Class (stationsklasse)")
+plt.ylabel("Station Class")
 save_and_show("12_arrival_delay_count_per_station.png")
 
 plt.figure(figsize=(8, 5))
@@ -446,5 +453,202 @@ sns.barplot(
 )
 plt.title("Average Arrival Delay Minutes per Station by Station Class — Dec 2025")
 plt.xlabel("Arrival Delay Minutes per Station")
-plt.ylabel("Station Class (stationsklasse)")
+plt.ylabel("Station Class")
 save_and_show("13_arrival_delay_total_per_station.png")
+
+
+# --- 6. Map of Dutch stations: size by stationsklasse, color by disruption count ---
+from matplotlib.lines import Line2D
+import urllib.error
+import urllib.request
+import geopandas as gpd
+
+TARGET_EPSG = 28992  # Change to 3857 for Web Mercator
+
+class_size_map = {
+    "kathedraal": 260,
+    "mega": 185,
+    "plus": 125,
+    "basis": 75,
+    "halte": 38,
+}
+
+stations_meta = pd.read_csv("data/stations/stations-2023-09.csv")
+
+stations_coords = stations_meta[
+    ["code", "name_long", "country", "geo_lat", "geo_lng"]
+].copy()
+stations_coords["station_code"] = (
+    stations_coords["code"].astype(str).str.strip()
+)
+stations_coords["geo_lat"] = pd.to_numeric(
+    stations_coords["geo_lat"], errors="coerce"
+)
+stations_coords["geo_lng"] = pd.to_numeric(
+    stations_coords["geo_lng"], errors="coerce"
+)
+
+# Keep only Dutch stations with known ProRail station class and valid coordinates
+stations_coords["stationsklasse"] = (
+    stations_coords["station_code"].map(station_class_map).fillna("unknown")
+)
+
+kept_stations_map = stations_coords[
+    (stations_coords["country"].astype(str).str.strip().str.upper() == "NL")
+    & (stations_coords["stationsklasse"].isin(present_known_classes))
+    & (stations_coords["geo_lat"].notna())
+    & (stations_coords["geo_lng"].notna())
+].drop_duplicates(subset=["station_code"])
+
+# Count Dec 2025 disruption station-events per station
+station_event_counts = (
+    known_station_df.groupby("station_code", dropna=False)
+    .size()
+    .rename("event_count")
+)
+
+map_df = kept_stations_map.merge(
+    station_event_counts, on="station_code", how="left"
+)
+map_df["event_count"] = map_df["event_count"].fillna(0)
+map_df["marker_size"] = map_df["stationsklasse"].map(class_size_map).fillna(50)
+
+# Convert station points from WGS84 (EPSG:4326) to TARGET_EPSG
+stations_gdf = gpd.GeoDataFrame(
+    map_df,
+    geometry=gpd.points_from_xy(map_df["geo_lng"], map_df["geo_lat"]),
+    crs="EPSG:4326",
+).to_crs(epsg=TARGET_EPSG)
+
+# Draw lowest event_count first so high-disruption (red) stations sit on top
+stations_gdf_sorted = stations_gdf.sort_values(
+    "event_count", ascending=True
+).copy()
+
+nl_geojson_path = Path("data/stations/netherlands_boundary.geojson")
+nl_candidate_urls = [
+    "https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson",
+    "https://raw.githubusercontent.com/johan/world.geo.json/master/countries/NLD.geo.json",
+]
+
+nl_gdf = None
+if nl_geojson_path.exists():
+  nl_gdf = gpd.read_file(nl_geojson_path)
+else:
+  for candidate_url in nl_candidate_urls:
+    try:
+      req = urllib.request.Request(
+          candidate_url, headers={"User-Agent": "Mozilla/5.0"}
+      )
+      with urllib.request.urlopen(req, timeout=15) as resp:
+        raw_bytes = resp.read()
+
+      tmp_path = nl_geojson_path.with_suffix(".tmp.geojson")
+      tmp_path.write_bytes(raw_bytes)
+      candidate_gdf = gpd.read_file(tmp_path)
+
+      for col in ["ISO_A2", "iso_a2", "ADMIN", "name", "NAME"]:
+        if col in candidate_gdf.columns:
+          filtered = candidate_gdf[
+              candidate_gdf[col]
+              .astype(str)
+              .str.upper()
+              .isin(["NL", "NLD", "NETHERLANDS"])
+          ]
+          if not filtered.empty:
+            candidate_gdf = filtered
+            break
+
+      candidate_gdf.to_file(nl_geojson_path, driver="GeoJSON")
+      tmp_path.unlink(missing_ok=True)
+      nl_gdf = candidate_gdf
+      print("Downloaded Netherlands boundary from:", candidate_url)
+      break
+    except (urllib.error.URLError, Exception) as err:
+      print(f"Boundary source failed ({candidate_url}): {err}")
+
+fig, ax = plt.subplots(figsize=(8.5, 9.5))
+
+if nl_gdf is not None and not nl_gdf.empty:
+  nl_gdf = (
+      nl_gdf.set_crs("EPSG:4326")
+      if nl_gdf.crs is None
+      else nl_gdf.to_crs("EPSG:4326")
+  ).to_crs(epsg=TARGET_EPSG)
+  nl_gdf.plot(
+      ax=ax,
+      color="#f2f2f0",
+      edgecolor="#7a7a7a",
+      linewidth=0.9,
+      zorder=1,
+  )
+
+norm = plt.Normalize(
+    vmin=stations_gdf_sorted["event_count"].min(),
+    vmax=stations_gdf_sorted["event_count"].max(),
+)
+cmap = plt.cm.YlOrRd
+
+ax.scatter(
+    stations_gdf_sorted.geometry.x,
+    stations_gdf_sorted.geometry.y,
+    s=stations_gdf_sorted["marker_size"],
+    c=stations_gdf_sorted["event_count"],
+    cmap=cmap,
+    norm=norm,
+    alpha=0.9,
+    edgecolors="black",
+    linewidths=0.65,
+    zorder=3,
+)
+
+# Set Netherlands bounds in meters depending on TARGET_EPSG
+if TARGET_EPSG == 28992:
+  ax.set_xlim(10000, 280000)
+  ax.set_ylim(305000, 620000)
+  ax.set_xlabel("RD X (m)")
+  ax.set_ylabel("RD Y (m)")
+elif TARGET_EPSG == 3857:
+  ax.set_xlim(350000, 830000)
+  ax.set_ylim(6550000, 7090000)
+  ax.set_xlabel("Web Mercator X (m)")
+  ax.set_ylabel("Web Mercator Y (m)")
+
+ax.set_aspect("equal", adjustable="box")
+
+sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
+sm.set_array([])
+cbar = fig.colorbar(sm, ax=ax, shrink=0.72)
+cbar.set_label("Disruption Events (Dec 2025)")
+
+# Legend for marker size by stationsklasse
+legend_handles = [
+    Line2D(
+        [0],
+        [0],
+        marker="o",
+        color="w",
+        label=cls_name,
+        markerfacecolor="#d9d9d9",
+        markeredgecolor="black",
+        markeredgewidth=0.7,
+        markersize=(sz**0.5),
+    )
+    for cls_name, sz in class_size_map.items()
+    if cls_name in present_known_classes
+]
+ax.legend(
+    handles=legend_handles,
+    title="Station Class (size)",
+    loc="upper left",
+    frameon=True,
+    facecolor="white",
+    framealpha=0.9,
+)
+
+ax.set_title(
+    "Disruption Events & Station Class Across the Netherlands — Dec 2025"
+    f" (EPSG:{TARGET_EPSG})"
+)
+ax.grid(True, linestyle="--", alpha=0.35, zorder=2)
+save_and_show("14_netherlands_disruptions_map.png")
