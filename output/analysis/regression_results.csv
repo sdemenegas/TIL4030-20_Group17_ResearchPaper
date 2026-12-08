@@ -1,0 +1,27 @@
+,M1_logdelay,M1_logdelay_p,M2_cancel_OR,M2_cancel_OR_p,M3_delayed_OR,M3_delayed_OR_p,M4_NB_rate,M4_NB_rate_p,M5_mixed,M5_mixed_p,R_no_duration,R_no_duration_p,R_trim24h,R_trim24h_p
+Intercept,1.104,0.0,0.274,0.0,0.595,0.053,2.297,0.0,1.147,0.0,1.028,0.0,1.115,0.0
+"C(cause, Treatment('rolling stock'))[T.accidents]",0.003,0.991,5.139,0.0,1.786,0.255,0.691,0.31,-0.056,0.732,-0.019,0.948,0.006,0.983
+"C(cause, Treatment('rolling stock'))[T.infrastructure]",0.279,0.111,3.056,0.0,2.614,0.001,1.419,0.211,0.232,0.019,0.258,0.144,0.281,0.108
+"C(cause, Treatment('rolling stock'))[T.other]",-0.103,0.583,1.895,0.095,1.126,0.778,0.887,0.662,-0.059,0.638,-0.136,0.465,-0.1,0.594
+"C(cause, Treatment('rolling stock'))[T.unknown]",0.179,0.218,1.44,0.21,3.62,0.0,0.916,0.74,0.13,0.459,0.168,0.24,0.18,0.217
+"C(klasse, Treatment('halte'))[T.basis]",-0.187,0.014,0.682,0.015,0.778,0.162,0.864,0.313,-0.179,0.005,-0.185,0.016,-0.187,0.014
+"C(klasse, Treatment('halte'))[T.kathedraal/mega]",-0.194,0.013,0.475,0.0,0.742,0.131,0.804,0.131,-0.275,0.0,-0.196,0.013,-0.194,0.012
+"C(klasse, Treatment('halte'))[T.plus]",-0.251,0.001,0.413,0.0,0.713,0.056,0.745,0.04,-0.261,0.002,-0.252,0.001,-0.25,0.001
+"C(cause, Treatment('rolling stock'))[T.accidents]:C(klasse, Treatment('halte'))[T.basis]",-0.085,0.773,0.757,0.536,0.428,0.121,0.859,0.718,-0.024,0.895,-0.086,0.772,-0.085,0.772
+"C(cause, Treatment('rolling stock'))[T.infrastructure]:C(klasse, Treatment('halte'))[T.basis]",-0.163,0.312,1.041,0.88,0.626,0.128,0.811,0.33,-0.116,0.29,-0.169,0.287,-0.173,0.284
+"C(cause, Treatment('rolling stock'))[T.other]:C(klasse, Treatment('halte'))[T.basis]",0.138,0.406,0.543,0.256,0.945,0.891,1.021,0.94,0.04,0.81,0.139,0.408,0.139,0.402
+"C(cause, Treatment('rolling stock'))[T.unknown]:C(klasse, Treatment('halte'))[T.basis]",-0.253,0.153,0.547,0.109,0.249,0.001,0.878,0.67,-0.175,0.362,-0.258,0.143,-0.252,0.155
+"C(cause, Treatment('rolling stock'))[T.accidents]:C(klasse, Treatment('halte'))[T.kathedraal/mega]",-0.011,0.973,0.402,0.019,0.381,0.079,1.144,0.744,0.142,0.475,-0.01,0.974,-0.011,0.972
+"C(cause, Treatment('rolling stock'))[T.infrastructure]:C(klasse, Treatment('halte'))[T.kathedraal/mega]",-0.326,0.069,0.441,0.0,0.356,0.001,0.642,0.117,-0.237,0.041,-0.325,0.07,-0.328,0.068
+"C(cause, Treatment('rolling stock'))[T.other]:C(klasse, Treatment('halte'))[T.kathedraal/mega]",-0.36,0.072,0.47,0.103,0.399,0.025,0.486,0.024,-0.331,0.182,-0.338,0.09,-0.362,0.07
+"C(cause, Treatment('rolling stock'))[T.unknown]:C(klasse, Treatment('halte'))[T.kathedraal/mega]",-0.263,0.09,0.672,0.244,0.23,0.0,0.874,0.632,-0.098,0.631,-0.264,0.086,-0.263,0.091
+"C(cause, Treatment('rolling stock'))[T.accidents]:C(klasse, Treatment('halte'))[T.plus]",0.009,0.978,0.678,0.418,0.5,0.187,1.188,0.601,0.054,0.812,0.018,0.953,0.007,0.983
+"C(cause, Treatment('rolling stock'))[T.infrastructure]:C(klasse, Treatment('halte'))[T.plus]",-0.335,0.069,1.03,0.913,0.43,0.006,0.578,0.07,-0.253,0.06,-0.327,0.08,-0.336,0.069
+"C(cause, Treatment('rolling stock'))[T.other]:C(klasse, Treatment('halte'))[T.plus]",0.411,0.048,0.927,0.865,1.263,0.552,1.501,0.142,0.403,0.159,0.419,0.053,0.411,0.047
+"C(cause, Treatment('rolling stock'))[T.unknown]:C(klasse, Treatment('halte'))[T.plus]",-0.286,0.068,0.866,0.686,0.228,0.0,0.821,0.48,-0.175,0.453,-0.292,0.06,-0.286,0.069
+peak,-0.058,0.372,0.938,0.619,0.956,0.672,0.954,0.643,-0.026,0.403,-0.05,0.453,-0.06,0.362
+weekend,-0.072,0.265,1.275,0.048,0.944,0.661,0.861,0.191,-0.075,0.032,-0.073,0.262,-0.077,0.233
+log_duration,-0.02,0.435,1.05,0.174,0.869,0.001,0.903,0.008,-0.017,0.13,,,-0.023,0.392
+base_delay,0.226,0.0,,,,,1.432,0.0,0.173,0.0,0.227,0.0,0.225,0.0
+base_cancel_rate,,,76.577,0.001,,,,,,,,,,
+Group Var,,,,,,,,,0.169,0.0,,,,
