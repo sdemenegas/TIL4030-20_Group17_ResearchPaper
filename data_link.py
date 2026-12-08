@@ -47,7 +47,7 @@ def load_disruptions(files, start, end):
           & (d["duration_minutes"] > 0)
           & d["end_time"].notna() & d["rdt_station_codes"].notna()]
 
-    d = d[["rdt_id", "cause_group", "start_time", "end_time",
+    d = d[["rdt_id", "cause_group", "statistical_cause_en", "start_time", "end_time",
            "duration_minutes", "rdt_station_codes"]]
     d = d.assign(station_code=d["rdt_station_codes"].str.split(",")).explode("station_code")
     d["station_code"] = d["station_code"].str.strip().str.upper()
@@ -85,10 +85,12 @@ def load_station_classes(pdf_path, station_map):
     return class_map
 
 # 3. Link train stops to disruptions 
-def link(dis, services_files, start, end, window_min=30, delay_mode="dep_or_arr"):
+def link(dis, services_files, start, end, window_min=30, delay_mode="dep_or_arr",
+         delay_threshold=3):
     """delay_mode: "dep_or_arr" (departure, else arrival at terminus),
                    "arr_or_dep" (arrival, else departure at origin),
-                   "departure"  (departure only)"""
+                   "departure"  (departure only)
+    delay_threshold: minutes from which a train counts as delayed (n_delayed)"""
     use_dep = {"dep_or_arr": "dep_t IS NOT NULL",
                "arr_or_dep": "arr_t IS NULL",
                "departure": "TRUE"}[delay_mode]
@@ -130,9 +132,11 @@ def link(dis, services_files, start, end, window_min=30, delay_mode="dep_or_arr"
         FROM s ANTI JOIN in_dis USING (station_code, t)
         GROUP BY ALL
     )
-    SELECT d.rdt_id, d.station_code, d.cause_group, d.start_time, d.duration_minutes,
+    SELECT d.rdt_id, d.station_code, d.cause_group, d.statistical_cause_en,
+           d.start_time, d.duration_minutes,
            COUNT(*)                                            AS n_stops,
            SUM(CAST(s.cancelled AS INT))                       AS n_cancelled,
+           SUM(CAST(NOT s.cancelled AND s.delay >= {delay_threshold} AS INT)) AS n_delayed,
            SUM(CASE WHEN s.cancelled THEN 0 ELSE s.delay END)  AS total_delay,
            AVG(CASE WHEN s.cancelled THEN NULL ELSE s.delay END) AS mean_delay,
            AVG(b.base_delay)                                   AS base_delay,
@@ -147,14 +151,15 @@ def link(dis, services_files, start, end, window_min=30, delay_mode="dep_or_arr"
 
 # 4. Combined
 def run_linking(disruption_files, services_files, station_pdf, start, end,
-                window_min=30, delay_mode="dep_or_arr", out_dir="data/linked"):
+                window_min=30, delay_mode="dep_or_arr", delay_threshold=3,
+                out_dir="data/linked"):
     dis, station_map = load_disruptions(disruption_files, start, end)
     n = dis.groupby("rdt_id").size()
     print(f"Disruptions: {len(n)} | stations listed per disruption: "
           f"median {n.median():.0f}, max {n.max()}")
 
     class_map = load_station_classes(station_pdf, station_map)
-    df = link(dis, services_files, start, end, window_min, delay_mode)
+    df = link(dis, services_files, start, end, window_min, delay_mode, delay_threshold)
 
     df["stationsklasse"] = df["station_code"].map(class_map)
     print(f"Disruption x station rows: {len(dis)} | with train stops: {len(df)} | "
@@ -162,8 +167,10 @@ def run_linking(disruption_files, services_files, station_pdf, start, end,
     df = df.dropna(subset=["stationsklasse"])
 
     df = df[["rdt_id", "station_code", "stationsklasse",               # identifiers + hierarchy
-             "cause_group", "start_time", "duration_minutes",          # disruption characteristics
-             "n_stops", "n_cancelled", "mean_delay", "total_delay",    # outcomes
+             "cause_group", "statistical_cause_en",                    # disruption characteristics
+             "start_time", "duration_minutes",
+             "n_stops", "n_cancelled", "n_delayed",                    # outcomes
+             "mean_delay", "total_delay",
              "base_delay", "base_cancel_rate"]]                        # normal level
     print(df.groupby("stationsklasse")[["mean_delay", "base_delay"]].agg(["size", "mean"]).round(2))
 
