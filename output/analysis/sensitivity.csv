@@ -1,0 +1,13 @@
+setting,class,delay_coef,delay_p,cancel_OR,cancel_p
+main,basis,-0.232,0.0,0.645,0.002
+main,kathedraal/mega,-0.276,0.0,0.298,0.0
+main,plus,-0.322,0.0,0.4,0.0
+window_0,basis,-0.233,0.003,0.634,0.006
+window_0,kathedraal/mega,-0.331,0.0,0.256,0.0
+window_0,plus,-0.336,0.0,0.373,0.0
+window_60,basis,-0.163,0.001,0.662,0.002
+window_60,kathedraal/mega,-0.179,0.003,0.332,0.0
+window_60,plus,-0.249,0.0,0.417,0.0
+arr_or_dep,basis,-0.211,0.0,0.643,0.002
+arr_or_dep,kathedraal/mega,-0.252,0.0,0.294,0.0
+arr_or_dep,plus,-0.308,0.0,0.401,0.0

@@ -25,8 +25,25 @@ def to_local(s):
     except ValueError:                          # mixed offsets (winter/summer time)
         t = pd.to_datetime(s, errors="coerce", utc=True)
     return t.dt.tz_convert(TZ).dt.tz_localize(None) if t.dt.tz is not None else t
-NAME_FIXES = {"'s-hertogenbosch": "hertogenbosch ( -)",
-              "'s-hertogenbosch oost": "hertogenbosch oost -)"}
+
+
+NAME_FIXES = {
+    "'s-hertogenbosch": "hertogenbosch ( -)",
+    "'s-hertogenbosch oost": "hertogenbosch oost -)",
+    "arnhem centraal": "arnhemcentraal",
+    "amersfoort centraal": "amersfoortcentraal",
+    "breda-prinsenbeek": "breda prinsenbeek",
+    "houthem-st. gerlach": "houthem-st.gerlach",
+    "den haag laan v noi": "den haag laan van noi",
+    "alphen a/d rijn": "alphen aan denrijn",
+    "boven-hardinxveld": "bovenhardinxveld",
+    "'t harde": "harde ( )",
+}
+MANUAL_CLASSES = {                       # PDF text extraction fails for these (checked in the PDF)
+    "helmond 't hout": "basis",          # name not extracted
+    "leeuwarden camminghaburen": "halte",  # name split over two lines
+    "leeuwarden": "plus",                # otherwise overwritten by Camminghaburen's "halte"
+}
 
 # 1. Disruptions: clean + one row per disruption x station
 def load_disruptions(files, start, end):
@@ -73,15 +90,17 @@ def load_station_classes(pdf_path, station_map):
                     if name:
                         by_name[name] = m.group(1).lower()
                     pos = m.end()
-
     class_map = {}
     for code, name in station_map.items():
         n = name.lower()
+        if n in MANUAL_CLASSES:
+            class_map[code] = MANUAL_CLASSES[n]
+            continue
         n = n if n in by_name else NAME_FIXES.get(n, n)
         if n in by_name:
             class_map[code] = by_name[n]
     missing = [station_map[c] for c in station_map if c not in class_map]
-    print(f"Station classes matched: {len(class_map)}/{len(station_map)}  Unmatched: {missing[:20]}")
+    print(f"Station classes matched: {len(class_map)}/{len(station_map)}  Unmatched: {missing}")
     return class_map
 
 # 3. Link train stops to disruptions 
@@ -182,13 +201,17 @@ def run_linking(disruption_files, services_files, station_pdf, start, end,
 
 
 if __name__ == "__main__":
-    # Preliminary research: December 2025
-    run_linking(
+    files = dict(
         disruption_files=["data/disruptions/disruptions-2025.csv"],
         services_files=["data/services/services-2025-12.csv.gz"],
         station_pdf="data/stations/Stationsnamen-met-stationsklasse-obv-NV2026-bijlage-25.pdf",
         start="2025-12-01", end="2026-01-01",
     )
+
+    run_linking(**files)                              # main: dep_or_arr, +30 min
+    run_linking(**files, window_min=0)                # sensitivity: official window only
+    run_linking(**files, window_min=60)               # sensitivity: +60 min
+    run_linking(**files, delay_mode="arr_or_dep")     # sensitivity: arrival first
 
 # add files to the lists and change start/end
 # sensitivity: rerun with window_min=0 / 60, or delay_mode="arr_or_dep" / "departure"
